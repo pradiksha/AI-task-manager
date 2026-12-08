@@ -106,11 +106,12 @@ export function DashboardPage() {
         <EmptyState title="No tasks yet">Create your first task to see statistics here.</EmptyState>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
             <StatTile label="Total tasks" value={s.total} hint={`${s.total - s.by_status.DONE} open`} />
             <StatTile label="Completion rate" value={`${s.completion_rate}%`} hint={`${s.by_status.DONE} completed`} />
             <StatTile label="Overdue" value={s.overdue} hint="Past due and not done" tone="warning" />
             <StatTile label="Due in 7 days" value={s.due_this_week} hint="Open tasks due soon" />
+            <StatTile label="Unassigned" value={s.unassigned_open} hint="Open tasks with no assignee" />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">

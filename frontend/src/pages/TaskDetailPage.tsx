@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError } from '../api/client'
 import { tasksApi } from '../api/tasks'
+import { teamMembersApi } from '../api/teamMembers'
+import { AssigneeSelect } from '../components/AssigneeSelect'
+import { AssigneeChip } from '../components/Avatar'
 import { PriorityBadge, StatusBadge } from '../components/Badges'
 import { EmptyState, ErrorState, Spinner } from '../components/Feedback'
 import { ConfirmDialog, Modal } from '../components/Modal'
@@ -20,6 +23,9 @@ export function TaskDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const team = useAsync(() => teamMembersApi.list(), [])
+  const [assigning, setAssigning] = useState(false)
+  const [assignError, setAssignError] = useState<string | null>(null)
 
   if (!Number.isInteger(taskId) || taskId < 1 || (error instanceof ApiError && error.status === 404)) {
     return (
@@ -44,6 +50,24 @@ export function TaskDetailPage() {
       setActionError((err as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  /** Assign, reassign, or (memberId = null) unassign the task. */
+  const changeAssignee = async (memberId: number | null) => {
+    if (memberId === task.assignee_id) return
+    setAssigning(true)
+    setAssignError(null)
+    try {
+      if (memberId === null) await tasksApi.unassign(task.id)
+      else await tasksApi.assign(task.id, memberId)
+      reload()
+    } catch (err) {
+      // Prefer the specific validation message (e.g. "X is inactive and cannot be assigned").
+      const fieldMessage = err instanceof ApiError ? Object.values(err.fieldErrors)[0] : undefined
+      setAssignError(fieldMessage ?? (err as Error).message)
+    } finally {
+      setAssigning(false)
     }
   }
 
@@ -105,6 +129,18 @@ export function TaskDetailPage() {
           <div className="card p-6">
             <h2 className="text-sm font-semibold text-slate-900">Details</h2>
             <dl className="mt-4 space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-slate-500">Assignee</dt>
+                <dd className="min-w-0">
+                  {task.assignee ? (
+                    <Link to={`/team/${task.assignee.id}`} className="hover:underline">
+                      <AssigneeChip assignee={task.assignee} />
+                    </Link>
+                  ) : (
+                    <AssigneeChip assignee={null} />
+                  )}
+                </dd>
+              </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Due date</dt>
                 <dd className={overdue ? 'font-medium text-red-600' : 'text-slate-900'}>{formatDate(task.due_date)}</dd>
@@ -137,6 +173,31 @@ export function TaskDetailPage() {
               ))}
             </div>
             {actionError && <p className="mt-3 text-sm text-red-600">{actionError}</p>}
+          </div>
+          <div className="card p-6">
+            <h2 className="text-sm font-semibold text-slate-900">Assignment</h2>
+            <p className="mt-1 text-xs text-slate-500">Assign this task to one team member.</p>
+            <div className="mt-3 flex flex-col gap-2">
+              <AssigneeSelect
+                aria-label="Assignee"
+                members={team.error ? [] : team.data}
+                value={task.assignee_id}
+                currentAssigneeId={task.assignee_id}
+                disabled={assigning}
+                onChange={changeAssignee}
+              />
+              {task.assignee_id !== null && (
+                <button className="btn-secondary" disabled={assigning} onClick={() => changeAssignee(null)}>
+                  {assigning ? 'Saving…' : 'Unassign'}
+                </button>
+              )}
+            </div>
+            {assignError && (
+              <p role="alert" className="mt-3 text-sm text-red-600">
+                {assignError}
+              </p>
+            )}
+            {team.error && <p className="mt-3 text-xs text-amber-700">Couldn’t load team members ({team.error.message}).</p>}
           </div>
         </aside>
       </div>

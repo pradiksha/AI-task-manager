@@ -20,12 +20,22 @@ class TaskRepository:
         self.db = db
 
     def _filtered(
-        self, stmt: Select, status: TaskStatus | None, priority: TaskPriority | None, search: str | None
+        self,
+        stmt: Select,
+        status: TaskStatus | None,
+        priority: TaskPriority | None,
+        search: str | None,
+        assignee_id: int | None = None,
+        unassigned: bool = False,
     ) -> Select:
         if status:
             stmt = stmt.where(Task.status == status)
         if priority:
             stmt = stmt.where(Task.priority == priority)
+        if assignee_id is not None:
+            stmt = stmt.where(Task.assignee_id == assignee_id)
+        if unassigned:
+            stmt = stmt.where(Task.assignee_id.is_(None))
         if search:
             pattern = f"%{search}%"
             stmt = stmt.where(or_(Task.title.ilike(pattern), Task.description.ilike(pattern)))
@@ -41,11 +51,14 @@ class TaskRepository:
         sort_dir: str,
         offset: int,
         limit: int,
+        assignee_id: int | None = None,
+        unassigned: bool = False,
     ) -> tuple[list[Task], int]:
-        total = self.db.scalar(self._filtered(select(func.count(Task.id)), status, priority, search)) or 0
+        filters = (status, priority, search, assignee_id, unassigned)
+        total = self.db.scalar(self._filtered(select(func.count(Task.id)), *filters)) or 0
         column = SORTABLE_FIELDS[sort_by]
         order = column.desc().nulls_last() if sort_dir == "desc" else column.asc().nulls_last()
-        stmt = self._filtered(select(Task), status, priority, search).order_by(order, Task.id.desc())
+        stmt = self._filtered(select(Task), *filters).order_by(order, Task.id.desc())
         items = list(self.db.scalars(stmt.offset(offset).limit(limit)))
         return items, total
 
@@ -83,5 +96,9 @@ class TaskRepository:
 
     def count_overdue(self, today: date) -> int:
         stmt = select(func.count(Task.id)).where(Task.due_date < today, Task.status != TaskStatus.DONE)
+        return self.db.scalar(stmt) or 0
+
+    def count_unassigned_open(self) -> int:
+        stmt = select(func.count(Task.id)).where(Task.assignee_id.is_(None), Task.status != TaskStatus.DONE)
         return self.db.scalar(stmt) or 0
 

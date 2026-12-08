@@ -13,7 +13,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 
 def get_task_service(db: DbSession) -> TaskService:
-    return TaskService(TaskRepository(db))
+    return TaskService(TaskRepository(db), TeamMemberRepository(db))
 
 
 def get_team_member_service(db: DbSession) -> TeamMemberService:
