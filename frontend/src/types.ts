@@ -4,6 +4,14 @@ export const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type TaskPriority = (typeof TASK_PRIORITIES)[number]
 
+/** Compact team-member view embedded in task responses. */
+export interface AssigneeSummary {
+  id: number
+  full_name: string
+  role: string
+  is_active: boolean
+}
+
 export interface Task {
   id: number
   title: string
@@ -11,6 +19,8 @@ export interface Task {
   status: TaskStatus
   priority: TaskPriority
   due_date: string | null
+  assignee_id: number | null
+  assignee: AssigneeSummary | null
   created_at: string
   updated_at: string
 }
@@ -21,6 +31,8 @@ export interface TaskInput {
   status: TaskStatus
   priority: TaskPriority
   due_date: string | null
+  /** null = unassigned */
+  assignee_id: number | null
 }
 
 export interface Paginated<T> {
@@ -37,6 +49,7 @@ export interface TaskStats {
   overdue: number
   due_this_week: number
   completion_rate: number
+  unassigned_open: number
 }
 
 export interface TeamMember {
@@ -59,4 +72,6 @@ export interface TaskQuery {
   sort_dir?: 'asc' | 'desc'
   page?: number
   page_size?: number
+  assignee_id?: number
+  unassigned?: boolean
 }

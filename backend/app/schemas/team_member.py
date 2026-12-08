@@ -15,3 +15,14 @@ class TeamMemberResponseDTO(BaseModel):
     joined_on: date | None
     is_active: bool
     created_at: datetime
+
+
+class AssigneeSummaryDTO(BaseModel):
+    """Compact team-member view embedded in task responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    role: str
+    is_active: bool

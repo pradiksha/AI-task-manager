@@ -1,3 +1,5 @@
+#Prompt 1
+
 Build a realistic full-stack Task Management application
 
 TECH STACK
@@ -31,3 +33,51 @@ VERIFICATION
 -Fix any build errors
 -Provide PostgreSQL setup and application startup instruction
 -Report any checks that could not be completed.
+
+#Prompt 2
+Analyze this existing task manager project.
+Identify:
+-Frontend structure and components
+-Backend Controller, Services and Repositories
+-Task and Team member model
+-Existing REST APIs
+-Database relationships
+
+Do not modify any files yet.
+
+Explain how the application currently works.
+
+#Prompt 3
+We need implement Task Assignment.
+
+Requirements:
+- Assign a task to one team member.
+- change the assigned member.
+- unassign a task.
+- show the assignee in task details and task list
+- Persist assignment in PostgreSQL
+
+Inspect the existing code and propose a plan.
+
+Include required Database, Backend API, DTO, services and frontend changes.
+
+Follow the projects existing ARCHITECTURE
+
+Do not implement anything yet.
+
+#Prompt 4
+Implement the approved task assignment plan.
+
+Requirements:
+-Reuse the existing team member and task classes
+-keep existing task create, read, update and delete working.
+-add validation for the assignee.
+-Upadate the frontend UI and API calls.
+-Handle unassigned task correctly
+-Add or update relevant tests.
+
+Run the frontend and backend builds.
+Fix any errors these changes introduce.
+
+summarize the modified files and the verification results.
+

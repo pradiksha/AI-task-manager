@@ -4,7 +4,7 @@ import { request } from './client'
 function toQueryString(query: TaskQuery): string {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '' && value !== null) params.set(key, String(value))
+    if (value !== undefined && value !== '' && value !== null && value !== false) params.set(key, String(value))
   }
   const qs = params.toString()
   return qs ? `?${qs}` : ''
@@ -18,4 +18,9 @@ export const tasksApi = {
   update: (id: number, input: Partial<TaskInput>) =>
     request<Task>(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
   remove: (id: number) => request<void>(`/api/tasks/${id}`, { method: 'DELETE' }),
+  /** Assign or reassign a task to a team member. */
+  assign: (id: number, memberId: number) =>
+    request<Task>(`/api/tasks/${id}/assignee`, { method: 'PUT', body: JSON.stringify({ member_id: memberId }) }),
+  /** Remove the task's assignee (idempotent). */
+  unassign: (id: number) => request<Task>(`/api/tasks/${id}/assignee`, { method: 'DELETE' }),
 }

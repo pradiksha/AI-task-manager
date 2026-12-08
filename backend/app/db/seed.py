@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 SEED_LOCK_ID = 724_311_001
 TASKS_SEED_KEY = "sample_tasks_v1"
 MEMBERS_SEED_KEY = "sample_team_members_v1"
+ASSIGNMENTS_SEED_KEY = "sample_assignments_v1"
 
 S, P = TaskStatus, TaskPriority
 
@@ -45,6 +46,21 @@ SAMPLE_TEAM_MEMBERS: list[dict] = [
     {"full_name": "Carlos Mendez", "email": "carlos.mendez@example.com", "role": "Product Designer", "department": "Design", "phone": "+1 555-0104", "joined_on": date(2022, 9, 19), "is_active": True},
     {"full_name": "Sofia Novak", "email": "sofia.novak@example.com", "role": "QA Engineer", "department": "Quality Assurance", "phone": None, "joined_on": date(2024, 2, 5), "is_active": False},
 ]
+
+
+# Task title -> member email. Three sample tasks are intentionally left unassigned
+# ("Write API documentation", "Configure database backups", "Conduct accessibility audit").
+SAMPLE_ASSIGNMENTS: dict[str, str] = {
+    "Set up CI/CD pipeline": "daniel.okafor@example.com",
+    "Design database schema": "daniel.okafor@example.com",
+    "Implement authentication flow": "daniel.okafor@example.com",
+    "Build dashboard statistics widgets": "mei.lin@example.com",
+    "Fix pagination bug on task list": "mei.lin@example.com",
+    "Optimize slow dashboard query": "aisha.raman@example.com",
+    "Upgrade frontend dependencies": "mei.lin@example.com",
+    "Prepare Q1 release notes": "aisha.raman@example.com",
+    "Add dark mode support": "carlos.mendez@example.com",
+}
 
 
 def _already_applied(db: Session, key: str) -> bool:
@@ -76,4 +92,29 @@ def seed_sample_data(db: Session) -> None:
         db.add(SeedMarker(key=MEMBERS_SEED_KEY))
         logger.info("Seeded %d sample team members", len(new))
 
+    if not _already_applied(db, ASSIGNMENTS_SEED_KEY):
+        db.flush()  # make tasks/members inserted above visible to the queries below
+        applied = _seed_sample_assignments(db)
+        db.add(SeedMarker(key=ASSIGNMENTS_SEED_KEY))
+        logger.info("Seeded %d sample task assignments", applied)
+
     db.commit()  # also releases the advisory lock
+
+
+def _seed_sample_assignments(db: Session) -> int:
+    """Assign sample tasks to active sample members.
+
+    Only touches tasks that still exist and are currently unassigned, so it never
+    overrides a user's choice. Runs once (guarded by its seed marker).
+    """
+    members = {m.email: m for m in db.scalars(select(TeamMember).where(TeamMember.is_active.is_(True)))}
+    applied = 0
+    for title, email in SAMPLE_ASSIGNMENTS.items():
+        member = members.get(email)
+        task = db.scalars(
+            select(Task).where(Task.title == title, Task.assignee_id.is_(None)).order_by(Task.id).limit(1)
+        ).first()
+        if member and task:
+            task.assignee = member
+            applied += 1
+    return applied

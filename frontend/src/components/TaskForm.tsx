@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
 
 import { ApiError } from '../api/client'
+import { teamMembersApi } from '../api/teamMembers'
+import { useAsync } from '../hooks/useAsync'
 import { PRIORITY_LABELS, STATUS_LABELS } from '../lib/format'
+import { AssigneeSelect } from './AssigneeSelect'
 import { TASK_PRIORITIES, TASK_STATUSES, type Task, type TaskInput } from '../types'
 
 interface TaskFormProps {
@@ -30,7 +33,9 @@ export function TaskForm({ initial, submitLabel, onSubmit, onCancel }: TaskFormP
     status: initial?.status ?? 'TODO',
     priority: initial?.priority ?? 'MEDIUM',
     due_date: initial?.due_date ?? '',
+    assignee_id: initial?.assignee_id ?? null,
   })
+  const team = useAsync(() => teamMembersApi.list(), [])
   const [errors, setErrors] = useState<Errors>({})
   const [submitting, setSubmitting] = useState(false)
 
@@ -135,6 +140,22 @@ export function TaskForm({ initial, submitLabel, onSubmit, onCancel }: TaskFormP
           <input id="due_date" type="date" className={`input ${errors.due_date ? 'input-error' : ''}`} value={values.due_date ?? ''} onChange={(e) => set('due_date', e.target.value)} />
           {errors.due_date && <p className="mt-1 text-xs text-red-600">{errors.due_date}</p>}
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="assignee_id" className="label">
+          Assignee
+        </label>
+        <AssigneeSelect
+          id="assignee_id"
+          members={team.error ? [] : team.data}
+          value={values.assignee_id}
+          currentAssigneeId={initial?.assignee_id ?? null}
+          onChange={(id) => set('assignee_id', id)}
+          invalid={!!errors.assignee_id}
+        />
+        {errors.assignee_id && <p className="mt-1 text-xs text-red-600">{errors.assignee_id}</p>}
+        {team.error && <p className="mt-1 text-xs text-amber-700">Couldn’t load team members ({team.error.message}).</p>}
       </div>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

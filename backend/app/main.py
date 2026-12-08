@@ -9,9 +9,10 @@ from sqlalchemy import text
 from app import models  # noqa: F401  (register models on Base.metadata)
 from app.controllers import task_controller, team_member_controller
 from app.core.config import get_settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import InvalidReferenceError, NotFoundError
+from app.db.migrations import run_migrations
 from app.db.seed import seed_sample_data
-from app.db.session import Base, SessionLocal, engine
+from app.db.session import SessionLocal
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
 settings = get_settings()
@@ -19,7 +20,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    run_migrations()
     if settings.seed_sample_data:
         with SessionLocal() as db:
             seed_sample_data(db)
@@ -40,6 +41,15 @@ app.add_middleware(
 @app.exception_handler(NotFoundError)
 async def not_found_handler(_: Request, exc: NotFoundError) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": str(exc)})
+
+
+@app.exception_handler(InvalidReferenceError)
+async def invalid_reference_handler(_: Request, exc: InvalidReferenceError) -> JSONResponse:
+    # Same shape as FastAPI's request-validation errors so clients handle both uniformly.
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": [{"type": "invalid_reference", "loc": ["body", exc.field], "msg": exc.message}]},
+    )
 
 
 app.include_router(task_controller.router)

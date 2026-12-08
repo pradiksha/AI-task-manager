@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { tasksApi } from '../api/tasks'
+import { teamMembersApi } from '../api/teamMembers'
+import { AssigneeChip } from '../components/Avatar'
 import { PriorityBadge, StatusBadge } from '../components/Badges'
 import { EmptyState, ErrorState, Spinner } from '../components/Feedback'
 import { PageHeader } from '../components/Layout'
@@ -28,6 +30,11 @@ export function TasksPage() {
   const sort = params.get('sort') ?? 'created_at:desc'
   const page = Math.max(1, Number(params.get('page')) || 1)
   const search = params.get('q') ?? ''
+  // '' = any assignee, 'unassigned', or a member ID
+  const assignee = params.get('assignee') ?? ''
+  const assigneeQuery =
+    assignee === 'unassigned' ? { unassigned: true } : Number(assignee) > 0 ? { assignee_id: Number(assignee) } : {}
+  const team = useAsync(() => teamMembersApi.list(), [])
   const [searchInput, setSearchInput] = useState(search)
 
   const [editing, setEditing] = useState<Task | null>(null)
@@ -57,12 +64,13 @@ export function TasksPage() {
 
   const [sortBy, sortDir] = sort.split(':') as [string, 'asc' | 'desc']
   const { data, error, loading, reload } = useAsync(
-    () => tasksApi.list({ status, priority, search, sort_by: sortBy, sort_dir: sortDir, page, page_size: PAGE_SIZE }),
-    [status, priority, search, sort, page],
+    () =>
+      tasksApi.list({ status, priority, search, sort_by: sortBy, sort_dir: sortDir, page, page_size: PAGE_SIZE, ...assigneeQuery }),
+    [status, priority, search, sort, page, assignee],
   )
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const hasFilters = Boolean(status || priority || search)
+  const hasFilters = Boolean(status || priority || search || assignee)
 
   const closeCreate = () => {
     setCreating(false)
@@ -99,8 +107,8 @@ export function TasksPage() {
       />
 
       {/* Filters */}
-      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto]">
-        <input type="search" className="input" placeholder="Search title or description…" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} aria-label="Search tasks" />
+      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto_auto]">
+        <input type="search" className="input sm:col-span-2 lg:col-span-3 xl:col-span-1" placeholder="Search title or description…" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} aria-label="Search tasks" />
         <select className="input" value={status} onChange={(e) => updateParams({ status: e.target.value || null })} aria-label="Filter by status">
           <option value="">All statuses</option>
           {TASK_STATUSES.map((s) => (
@@ -114,6 +122,16 @@ export function TasksPage() {
           {TASK_PRIORITIES.map((p) => (
             <option key={p} value={p}>
               {PRIORITY_LABELS[p]}
+            </option>
+          ))}
+        </select>
+        <select className="input" value={assignee} onChange={(e) => updateParams({ assignee: e.target.value || null })} aria-label="Filter by assignee">
+          <option value="">All assignees</option>
+          <option value="unassigned">Unassigned</option>
+          {team.data?.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.full_name}
+              {m.is_active ? '' : ' (inactive)'}
             </option>
           ))}
         </select>
@@ -146,14 +164,15 @@ export function TasksPage() {
         </EmptyState>
       ) : data ? (
         <div className={`transition-opacity ${loading ? 'opacity-60' : ''}`}>
-          {/* Desktop table */}
-          <div className="card hidden overflow-hidden md:block">
+          {/* Wide screens: table */}
+          <div className="card relative hidden overflow-x-auto xl:block">
             <table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Task</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="px-3 py-3">Priority</th>
+                  <th className="px-3 py-3">Assignee</th>
                   <th className="px-3 py-3">Due</th>
                   <th className="px-5 py-3 text-right">
                     <span className="sr-only">Actions</span>
@@ -163,7 +182,7 @@ export function TasksPage() {
               <tbody className="divide-y divide-slate-100">
                 {data.items.map((t) => (
                   <tr key={t.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/tasks/${t.id}`)}>
-                    <td className="max-w-md px-5 py-3">
+                    <td className="min-w-[14rem] max-w-sm px-5 py-3">
                       <Link to={`/tasks/${t.id}`} className="font-medium text-slate-900 hover:text-indigo-600" onClick={(e) => e.stopPropagation()}>
                         {t.title}
                       </Link>
@@ -174,6 +193,9 @@ export function TasksPage() {
                     </td>
                     <td className="px-3 py-3">
                       <PriorityBadge priority={t.priority} />
+                    </td>
+                    <td className="max-w-[12rem] px-3 py-3">
+                      <AssigneeChip assignee={t.assignee} />
                     </td>
                     <td className={`whitespace-nowrap px-3 py-3 ${isOverdue(t.due_date, t.status) ? 'font-medium text-red-600' : 'text-slate-600'}`}>
                       {formatDate(t.due_date)}
@@ -193,8 +215,8 @@ export function TasksPage() {
             </table>
           </div>
 
-          {/* Mobile cards */}
-          <ul className="space-y-3 md:hidden">
+          {/* Narrower screens: cards */}
+          <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
             {data.items.map((t) => (
               <li key={t.id} className="card p-4">
                 <Link to={`/tasks/${t.id}`} className="block">
@@ -207,6 +229,9 @@ export function TasksPage() {
                     Due {formatDate(t.due_date)}
                     {isOverdue(t.due_date, t.status) && ' · Overdue'}
                   </p>
+                  <div className="mt-2">
+                    <AssigneeChip assignee={t.assignee} />
+                  </div>
                 </Link>
                 <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
                   <button className="btn-secondary flex-1" onClick={() => setEditing(t)}>

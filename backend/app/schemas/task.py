@@ -3,6 +3,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import TaskPriority, TaskStatus
+from app.schemas.team_member import AssigneeSummaryDTO
 
 
 def _clean_title(value: str) -> str:
@@ -27,13 +28,17 @@ class TaskCreateDTO(BaseModel):
     status: TaskStatus = TaskStatus.TODO
     priority: TaskPriority = TaskPriority.MEDIUM
     due_date: date | None = None
+    assignee_id: int | None = Field(default=None, ge=1, description="Team member ID, or null for unassigned")
 
     _title = field_validator("title")(_clean_title)
     _description = field_validator("description")(_clean_description)
 
 
 class TaskUpdateDTO(BaseModel):
-    """Partial update: only provided fields are changed."""
+    """Partial update: only provided fields are changed.
+
+    ``assignee_id: null`` explicitly unassigns the task; omitting it leaves the assignee unchanged.
+    """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -42,6 +47,7 @@ class TaskUpdateDTO(BaseModel):
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
     due_date: date | None = None
+    assignee_id: int | None = Field(default=None, ge=1)
 
     @field_validator("title")
     @classmethod
@@ -58,6 +64,14 @@ class TaskUpdateDTO(BaseModel):
         return self
 
 
+class AssignTaskDTO(BaseModel):
+    """Body for ``PUT /api/tasks/{id}/assignee``: assign or reassign a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    member_id: int = Field(..., ge=1, description="ID of the team member to assign")
+
+
 class TaskResponseDTO(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -67,6 +81,8 @@ class TaskResponseDTO(BaseModel):
     status: TaskStatus
     priority: TaskPriority
     due_date: date | None
+    assignee_id: int | None
+    assignee: AssigneeSummaryDTO | None
     created_at: datetime
     updated_at: datetime
 
@@ -78,3 +94,4 @@ class TaskStatsDTO(BaseModel):
     overdue: int
     due_this_week: int
     completion_rate: float
+    unassigned_open: int
