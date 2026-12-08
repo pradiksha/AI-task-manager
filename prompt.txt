@@ -1,0 +1,33 @@
+Build a realistic full-stack Task Management application
+
+TECH STACK
+-Frontend - React + npm + Tailwind CSS
+-Backend - python + Fast api
+-Database - PostgreSQL
+
+FEATURES
+-Dasboard with task statistics
+-Task CRUD(Create, Read,Update Delete)
+-Task Details
+-Team Member Details
+
+ARCHITECTURE
+-Seperate Frontend and Backend folder
+-Backend: Controller->Service->rRepository
+-REST APIs with DTOs and input validation
+-clean, reaponsive UI
+
+SAMPLE DATA
+-Automaticaly create 12 Sample tasks with different status priorities
+-Create 5 sample team members
+-Avoid duplicate data when restarted
+
+Important
+-Do NOT Implement task assignment yet
+Keep task and team  members Seperate without any assignment relationship, API, or UI.
+
+VERIFICATION
+-Check frontend and backend builds
+-Fix any build errors
+-Provide PostgreSQL setup and application startup instruction
+-Report any checks that could not be completed.
